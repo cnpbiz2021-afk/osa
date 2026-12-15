@@ -198,108 +198,97 @@
       caption: el.querySelector('.facility-caption').textContent
     }));
 
-    // 무한 루프용 복제본 (2세트)
-    for (let n = 0; n < 2; n++) {
-      originals.forEach((el) => {
-        const c = el.cloneNode(true);
-        c.setAttribute('aria-hidden', 'true');
-        c.setAttribute('tabindex', '-1');
-        c.querySelector('img').setAttribute('alt', '');
-        track.appendChild(c);
-      });
-    }
-    const items = Array.from(track.children);
-
-    const BASE = 0.5, FAST = 5;
-    const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    let x = 0, vel = reduceMotion ? 0 : -BASE, target = reduceMotion ? 0 : -BASE, hoverPause = false, visible = true;
-    let glide = 0;          // 화살표 클릭 시 남은 이동 거리(px)
-    let dragging = false;
-    let loopW = 0;
-    const measure = () => {
-      const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-      return originals.reduce((w, el) => w + el.getBoundingClientRect().width + gap, 0);
-    };
-    function frame() {
-      // 안전장치: 손을 뗀 신호를 놓쳐도 0.8초 뒤엔 드래그 상태를 풀어 줌
-      if (dragging && performance.now() - lastT > 800) finishDrag();
-      if (visible) {
-        if (!loopW) loopW = measure();
-        if (!dragging) {
-          // 손을 뗀 뒤에는 관성 속도가 서서히 자동 재생 속도로 돌아감
-          vel += ((hoverPause ? 0 : target) - vel) * 0.06;
-          x += vel;
-          if (glide) {
-            const d = Math.abs(glide) < 0.5 ? glide : glide * 0.14;
-            x += d; glide -= d;
-          }
-        }
-        if (loopW) {
-          if (x <= -loopW) x += loopW;
-          if (x > 0) x -= loopW;
-        }
-        track.style.transform = 'translate3d(' + x + 'px,0,0)';
-      }
-      requestAnimationFrame(frame);
-    }
-    window.addEventListener('resize', () => { loopW = 0; });
-    new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(track);
-    requestAnimationFrame(frame);
-
-    // 화살표 : 클릭(탭) 시 한 장 이동 / 마우스 환경에서는 올려두는 동안 빠르게 이동
     const prev = document.getElementById('facilityArrowPrev');
     const next = document.getElementById('facilityArrowNext');
-    const idle = () => (reduceMotion ? 0 : -BASE);
-    const step = () => originals[0].getBoundingClientRect().width + (parseFloat(getComputedStyle(track).columnGap) || 0);
-    prev.addEventListener('click', () => { glide += step(); });
-    next.addEventListener('click', () => { glide -= step(); });
-    if (canHover) {
+    const viewport = track.parentElement;
+    const gapOf = () => parseFloat(getComputedStyle(track).columnGap) || 0;
+    const step = () => originals[0].getBoundingClientRect().width + gapOf();
+    let dragged = false;   // PC 드래그 후 클릭으로 라이트박스가 열리는 것 방지
+    let items = originals;
+
+    // 터치 기기 : 브라우저 기본 가로 스크롤(손가락을 그대로 따라오고 관성도 기본 제공)
+    const touchMode = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    if (touchMode) {
+      track.closest('.facility-slider').classList.add('is-native');
+      const maxScroll = () => viewport.scrollWidth - viewport.clientWidth;
+      let lastUser = 0;
+      const go = (dir) => {
+        const atEnd = viewport.scrollLeft >= maxScroll() - 4;
+        const atStart = viewport.scrollLeft <= 4;
+        if (dir > 0 && atEnd) viewport.scrollTo({ left: 0, behavior: 'smooth' });
+        else if (dir < 0 && atStart) viewport.scrollTo({ left: maxScroll(), behavior: 'smooth' });
+        else viewport.scrollBy({ left: dir * step(), behavior: 'smooth' });
+      };
+      prev.addEventListener('click', () => { lastUser = Date.now(); go(-1); });
+      next.addEventListener('click', () => { lastUser = Date.now(); go(1); });
+      ['touchstart', 'pointerdown', 'wheel'].forEach((t) =>
+        viewport.addEventListener(t, () => { lastUser = Date.now(); }, { passive: true }));
+
+      // 자동 넘김 : 화면에 보일 때만, 손댄 뒤 6초 동안은 쉬기
+      let inView = false;
+      new IntersectionObserver((e) => { inView = e[0].isIntersecting; }, { threshold: 0.4 }).observe(viewport);
+      if (!reduceMotion) {
+        setInterval(() => {
+          if (!inView || document.hidden || Date.now() - lastUser < 6000) return;
+          if (document.getElementById('facilityLightbox').classList.contains('active')) return;
+          go(1);
+        }, 3800);
+      }
+    } else {
+      // PC : 무한 루프 자동 흐름 + 화살표 호버 가속 + 마우스 위에서 일시정지
+      for (let n = 0; n < 2; n++) {
+        originals.forEach((el) => {
+          const c = el.cloneNode(true);
+          c.setAttribute('aria-hidden', 'true');
+          c.setAttribute('tabindex', '-1');
+          c.querySelector('img').setAttribute('alt', '');
+          track.appendChild(c);
+        });
+      }
+      items = Array.from(track.children);
+
+      const BASE = 0.5, FAST = 5;
+      const idle = () => (reduceMotion ? 0 : -BASE);
+      let x = 0, vel = idle(), target = idle(), hoverPause = false, visible = true, glide = 0, loopW = 0;
+      const measure = () => originals.reduce((w, el) => w + el.getBoundingClientRect().width + gapOf(), 0);
+      const frame = () => {
+        try {
+          if (visible) {
+            if (!loopW) loopW = measure();
+            vel += ((hoverPause ? 0 : target) - vel) * 0.06;
+            x += vel;
+            if (glide) { const d = Math.abs(glide) < 0.5 ? glide : glide * 0.14; x += d; glide -= d; }
+            if (!isFinite(x)) { x = 0; vel = 0; glide = 0; }
+            if (loopW) { if (x <= -loopW) x += loopW; if (x > 0) x -= loopW; }
+            track.style.transform = 'translate3d(' + x + 'px,0,0)';
+          }
+        } finally {
+          requestAnimationFrame(frame);   // 어떤 경우에도 루프가 끊기지 않게
+        }
+      };
+      window.addEventListener('resize', () => { loopW = 0; });
+      new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(track);
+      requestAnimationFrame(frame);
+
+      prev.addEventListener('click', () => { glide += step(); });
+      next.addEventListener('click', () => { glide -= step(); });
       prev.addEventListener('mouseenter', () => { target = FAST; });
       next.addEventListener('mouseenter', () => { target = -FAST; });
       [prev, next].forEach((b) => b.addEventListener('mouseleave', () => { target = idle(); }));
-    }
+      track.addEventListener('mouseenter', () => { hoverPause = true; });
+      track.addEventListener('mouseleave', () => { hoverPause = false; });
 
-    // 손가락으로 드래그(스와이프) + 놓았을 때 관성
-    let dragStartX = 0, dragStartY = 0, dragStartPos = 0, dragged = false, pointerId = null, axis = null;
-    let lastX = 0, lastT = 0, flick = 0;
-    track.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse') return;
-      pointerId = e.pointerId; axis = null; dragged = false;
-      dragStartX = lastX = e.clientX; dragStartY = e.clientY; dragStartPos = x;
-      lastT = performance.now(); flick = 0; glide = 0;
-    });
-    track.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== pointerId) return;
-      const dx = e.clientX - dragStartX, dy = e.clientY - dragStartY;
-      if (!axis) {
-        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-        axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-        if (axis === 'y') { pointerId = null; return; }   // 세로 스크롤은 브라우저에 맡김
-        dragging = true; dragged = true; vel = 0;
-        try { track.setPointerCapture(e.pointerId); } catch (_) {}
-      }
-      const now = performance.now(), dt = Math.max(now - lastT, 1);
-      flick = flick * 0.6 + ((e.clientX - lastX) / dt * 16.7) * 0.4;   // px/frame
-      lastX = e.clientX; lastT = now;
-      x = dragStartPos + dx;
-    });
-    function finishDrag() {
-      pointerId = null;
-      if (!dragging) return;
-      dragging = false;
-      if (performance.now() - lastT > 80) flick = 0;   // 멈춘 뒤 놓으면 관성 없음
-      vel = Math.max(-40, Math.min(40, flick));
+      // 마우스로 끌어서 넘기기
+      let downX = null, downPos = 0;
+      track.addEventListener('mousedown', (e) => { downX = e.clientX; downPos = x; dragged = false; e.preventDefault(); });
+      window.addEventListener('mousemove', (e) => {
+        if (downX === null) return;
+        const dx = e.clientX - downX;
+        if (Math.abs(dx) > 5) dragged = true;
+        if (dragged) { x = downPos + dx; vel = 0; }
+      });
+      window.addEventListener('mouseup', () => { downX = null; });
     }
-    // 손을 떼는 신호는 어디서 오든(트랙 밖, 캡처 해제 포함) 받아서 드래그를 끝냄
-    ['pointerup', 'pointercancel'].forEach((t) => window.addEventListener(t, finishDrag));
-    track.addEventListener('lostpointercapture', finishDrag);
-    window.addEventListener('touchend', finishDrag, { passive: true });
-    window.addEventListener('touchcancel', finishDrag, { passive: true });
-    window.addEventListener('blur', finishDrag);
-
-    // 마우스로 사진 위에 있을 때만 일시정지 (터치 기기의 가짜 mouseenter 무시)
-    track.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hoverPause = true; });
-    track.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hoverPause = false; });
 
     // 라이트박스
     const lightbox = document.getElementById('facilityLightbox');
