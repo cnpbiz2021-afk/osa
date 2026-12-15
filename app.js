@@ -2,6 +2,49 @@
   'use strict';
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ===== HERO : 조용히 떠오르는 키네틱 타이포그래피 =====
+  // 제목을 한 글자씩 나눠 순서(--i)를 매기고, 폰트가 준비되면 .is-in 으로 재생
+  const hero = document.getElementById('hero');
+  const heroTitle = hero && hero.querySelector('.hero-title');
+  if (hero && heroTitle) {
+    // 줄바꿈(<br>)을 띄어쓰기로 바꿔 화면낭독기가 두 줄을 붙여 읽지 않도록 함
+    const label = Array.from(heroTitle.childNodes).map((n) => (n.nodeName === 'BR' ? ' ' : n.textContent)).join('');
+    heroTitle.setAttribute('aria-label', label.replace(/\s+/g, ' ').trim());
+    let i = 0;
+    const split = (node) => {
+      Array.from(node.childNodes).forEach((child) => {
+        if (child.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          // 단어 단위로 묶어 한글 줄바꿈(keep-all)을 유지하고, 그 안에서 글자를 나눔
+          child.textContent.split(/(\s+)/).forEach((word) => {
+            if (!word) return;
+            if (!word.trim()) { frag.appendChild(document.createTextNode(word)); return; }
+            const w = document.createElement('span');
+            w.className = 'kw'; w.setAttribute('aria-hidden', 'true');
+            Array.from(word).forEach((ch) => {
+              const s = document.createElement('span');
+              s.className = 'kc'; s.textContent = ch;
+              s.style.setProperty('--i', i++);
+              w.appendChild(s);
+            });
+            frag.appendChild(w);
+          });
+          node.replaceChild(frag, child);
+        } else if (child.nodeType === 1 && child.tagName !== 'BR') {
+          if (child.tagName === 'EM') i += 4;          // 두 번째 줄 앞에 짧은 숨
+          split(child);
+        }
+      });
+    };
+    split(heroTitle);
+    hero.style.setProperty('--k-count', i);
+    const play = () => requestAnimationFrame(() => hero.classList.add('is-in'));
+    if (reduceMotion) hero.classList.add('is-in');
+    else if (document.fonts && document.fonts.ready) {
+      Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 900))]).then(play);
+    } else play();
+  }
+
   // ===== HEADER : 스크롤 시 흰 배경 + 높이 축소 =====
   const header = document.getElementById('navbar');
   const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 24);
@@ -133,8 +176,12 @@
     const counterObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
-          animateCounter(entry.target);
-          counterObserver.unobserve(entry.target);
+          const el = entry.target;
+          // 히어로 숫자는 글자가 다 떠오른 뒤(2초 무렵) 함께 올라가도록 지연
+          const wait = el.closest('.hero') ? 2100 : 0;
+          if (wait) el.textContent = '0' + (el.dataset.suffix || '');
+          setTimeout(() => animateCounter(el), wait);
+          counterObserver.unobserve(el);
         }
       });
     }, { threshold: 0.5 });

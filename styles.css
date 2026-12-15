@@ -720,3 +720,60 @@ p, li, dd { text-wrap: pretty; }
 
 /* 화살표: 터치 시 확대 지연 없이 즉시 반응 */
 .facility-arrow { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* =========================================================
+   HERO KINETIC TYPE — 조용히 떠오르는 글자
+   흐릿한 상태에서 천천히 초점이 맞으며 떠오름 (잠에서 깨어나는 느낌)
+   ========================================================= */
+.hero-title .kw { display: inline-block; white-space: nowrap; }
+.hero-title .kc { display: inline-block; }
+
+@keyframes kRise {
+  from { opacity: 0; transform: translateY(.32em); filter: blur(12px); }
+  60%  { filter: blur(0); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes kFade {
+  from { opacity: 0; transform: translateY(10px); filter: blur(6px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes kDawn {
+  from { opacity: 0; transform: scale(1.07); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes kLine {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+.js .hero-bg img { animation: kDawn 3.2s cubic-bezier(.25, .6, .2, 1) both; }
+
+.js .hero .kc,
+.js .hero .hero-badge,
+.js .hero .hero-subtitle,
+.js .hero .hero-buttons,
+.js .hero .stat-item { opacity: 0; }
+
+.hero.is-in .hero-badge { animation: kFade 1.2s var(--ease) .05s both; }
+.hero.is-in .kc {
+  animation: kRise 1.5s cubic-bezier(.2, .65, .2, 1) both;
+  animation-delay: calc(var(--i) * 55ms + 250ms);
+}
+.hero.is-in .hero-subtitle { animation: kFade 1.3s var(--ease) 1.45s both; }
+.hero.is-in .hero-buttons  { animation: kFade 1.3s var(--ease) 1.7s both; }
+
+.hero .stat-item { position: relative; border-top-color: transparent; }
+.hero .stat-item::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px;
+  background: var(--c-ink); transform-origin: left;
+}
+.hero.is-in .stat-item { animation: kFade 1.2s var(--ease) both; }
+.hero.is-in .stat-item::before { animation: kLine 1.4s cubic-bezier(.65, 0, .2, 1) both; }
+.hero.is-in .stat-item:nth-child(1), .hero.is-in .stat-item:nth-child(1)::before { animation-delay: 2s; }
+.hero.is-in .stat-item:nth-child(2), .hero.is-in .stat-item:nth-child(2)::before { animation-delay: 2.15s; }
+.hero.is-in .stat-item:nth-child(3), .hero.is-in .stat-item:nth-child(3)::before { animation-delay: 2.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .js .hero .kc, .js .hero .hero-badge, .js .hero .hero-subtitle,
+  .js .hero .hero-buttons, .js .hero .stat-item, .js .hero-bg img { opacity: 1; animation: none; filter: none; transform: none; }
+}
