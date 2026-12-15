@@ -164,7 +164,10 @@
     const items = Array.from(track.children);
 
     const BASE = 0.5, FAST = 5;
+    const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     let x = 0, vel = reduceMotion ? 0 : -BASE, target = reduceMotion ? 0 : -BASE, hoverPause = false, visible = true;
+    let glide = 0;          // 화살표 클릭 시 남은 이동 거리(px)
+    let dragging = false;
     let loopW = 0;
     const measure = () => {
       const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
@@ -173,10 +176,19 @@
     function frame() {
       if (visible) {
         if (!loopW) loopW = measure();
-        vel += ((hoverPause ? 0 : target) - vel) * 0.08;
-        x += vel;
-        if (x <= -loopW) x += loopW;
-        if (x > 0) x -= loopW;
+        if (!dragging) {
+          // 손을 뗀 뒤에는 관성 속도가 서서히 자동 재생 속도로 돌아감
+          vel += ((hoverPause ? 0 : target) - vel) * 0.06;
+          x += vel;
+          if (glide) {
+            const d = Math.abs(glide) < 0.5 ? glide : glide * 0.14;
+            x += d; glide -= d;
+          }
+        }
+        if (loopW) {
+          if (x <= -loopW) x += loopW;
+          if (x > 0) x -= loopW;
+        }
         track.style.transform = 'translate3d(' + x + 'px,0,0)';
       }
       requestAnimationFrame(frame);
@@ -185,42 +197,57 @@
     new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(track);
     requestAnimationFrame(frame);
 
-    // 화살표 : 마우스 오버/누르고 있는 동안 해당 방향으로 빠르게, 클릭 시 한 장 이동
+    // 화살표 : 클릭(탭) 시 한 장 이동 / 마우스 환경에서는 올려두는 동안 빠르게 이동
     const prev = document.getElementById('facilityArrowPrev');
     const next = document.getElementById('facilityArrowNext');
     const idle = () => (reduceMotion ? 0 : -BASE);
-    const setDir = (v) => { target = v; };
-    prev.addEventListener('mouseenter', () => setDir(FAST));
-    next.addEventListener('mouseenter', () => setDir(-FAST));
-    [prev, next].forEach((b) => b.addEventListener('mouseleave', () => setDir(idle())));
-    prev.addEventListener('touchstart', () => setDir(FAST), { passive: true });
-    next.addEventListener('touchstart', () => setDir(-FAST), { passive: true });
-    [prev, next].forEach((b) => b.addEventListener('touchend', () => setDir(idle())));
     const step = () => originals[0].getBoundingClientRect().width + (parseFloat(getComputedStyle(track).columnGap) || 0);
-    prev.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); x += step(); } });
-    next.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); x -= step(); } });
+    prev.addEventListener('click', () => { glide += step(); });
+    next.addEventListener('click', () => { glide -= step(); });
+    if (canHover) {
+      prev.addEventListener('mouseenter', () => { target = FAST; });
+      next.addEventListener('mouseenter', () => { target = -FAST; });
+      [prev, next].forEach((b) => b.addEventListener('mouseleave', () => { target = idle(); }));
+    }
 
-    // 손가락으로 드래그(스와이프)
-    let dragStartX = null, dragStartPos = 0, dragged = false;
+    // 손가락으로 드래그(스와이프) + 놓았을 때 관성
+    let dragStartX = 0, dragStartY = 0, dragStartPos = 0, dragged = false, pointerId = null, axis = null;
+    let lastX = 0, lastT = 0, flick = 0;
     track.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') return;
-      dragStartX = e.clientX; dragStartPos = x; dragged = false; hoverPause = true;
+      pointerId = e.pointerId; axis = null; dragged = false;
+      dragStartX = lastX = e.clientX; dragStartY = e.clientY; dragStartPos = x;
+      lastT = performance.now(); flick = 0; glide = 0;
     });
-    window.addEventListener('pointermove', (e) => {
-      if (dragStartX === null) return;
-      const dx = e.clientX - dragStartX;
-      if (Math.abs(dx) > 6) dragged = true;
-      x = dragStartPos + dx; vel = 0;
+    track.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== pointerId) return;
+      const dx = e.clientX - dragStartX, dy = e.clientY - dragStartY;
+      if (!axis) {
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+        if (axis === 'y') { pointerId = null; return; }   // 세로 스크롤은 브라우저에 맡김
+        dragging = true; dragged = true; vel = 0;
+        try { track.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      const now = performance.now(), dt = Math.max(now - lastT, 1);
+      flick = flick * 0.6 + ((e.clientX - lastX) / dt * 16.7) * 0.4;   // px/frame
+      lastX = e.clientX; lastT = now;
+      x = dragStartPos + dx;
     });
-    const endDrag = () => {
-      if (dragStartX === null) return;
-      dragStartX = null; hoverPause = false;
+    const endDrag = (e) => {
+      if (e.pointerId !== pointerId) return;
+      pointerId = null;
+      if (!dragging) return;
+      dragging = false;
+      if (performance.now() - lastT > 80) flick = 0;   // 멈춘 뒤 놓으면 관성 없음
+      vel = Math.max(-40, Math.min(40, flick));
     };
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', endDrag);
+    track.addEventListener('pointerup', endDrag);
+    track.addEventListener('pointercancel', endDrag);
 
-    track.addEventListener('mouseenter', () => { hoverPause = true; });
-    track.addEventListener('mouseleave', () => { hoverPause = false; });
+    // 마우스로 사진 위에 있을 때만 일시정지 (터치 기기의 가짜 mouseenter 무시)
+    track.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hoverPause = true; });
+    track.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hoverPause = false; });
 
     // 라이트박스
     const lightbox = document.getElementById('facilityLightbox');
