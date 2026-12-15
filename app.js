@@ -174,6 +174,8 @@
       return originals.reduce((w, el) => w + el.getBoundingClientRect().width + gap, 0);
     };
     function frame() {
+      // 안전장치: 손을 뗀 신호를 놓쳐도 0.8초 뒤엔 드래그 상태를 풀어 줌
+      if (dragging && performance.now() - lastT > 800) finishDrag();
       if (visible) {
         if (!loopW) loopW = measure();
         if (!dragging) {
@@ -234,16 +236,19 @@
       lastX = e.clientX; lastT = now;
       x = dragStartPos + dx;
     });
-    const endDrag = (e) => {
-      if (e.pointerId !== pointerId) return;
+    function finishDrag() {
       pointerId = null;
       if (!dragging) return;
       dragging = false;
       if (performance.now() - lastT > 80) flick = 0;   // 멈춘 뒤 놓으면 관성 없음
       vel = Math.max(-40, Math.min(40, flick));
-    };
-    track.addEventListener('pointerup', endDrag);
-    track.addEventListener('pointercancel', endDrag);
+    }
+    // 손을 떼는 신호는 어디서 오든(트랙 밖, 캡처 해제 포함) 받아서 드래그를 끝냄
+    ['pointerup', 'pointercancel'].forEach((t) => window.addEventListener(t, finishDrag));
+    track.addEventListener('lostpointercapture', finishDrag);
+    window.addEventListener('touchend', finishDrag, { passive: true });
+    window.addEventListener('touchcancel', finishDrag, { passive: true });
+    window.addEventListener('blur', finishDrag);
 
     // 마우스로 사진 위에 있을 때만 일시정지 (터치 기기의 가짜 mouseenter 무시)
     track.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hoverPause = true; });

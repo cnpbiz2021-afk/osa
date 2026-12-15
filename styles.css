@@ -711,3 +711,6 @@ p, li, dd { text-wrap: pretty; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
   .js .reveal { opacity: 1; transform: none; }
 }
+
+/* 화살표: 터치 시 확대 지연 없이 즉시 반응 */
+.facility-arrow { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
