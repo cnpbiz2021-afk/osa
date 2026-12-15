@@ -231,9 +231,30 @@ p, li, dd { text-wrap: pretty; }
 .mobile-nav-cta { display: grid; gap: var(--s-3); margin-top: auto; padding-top: var(--s-7); }
 .mobile-nav-cta .btn-solid { background: var(--c-paper); color: var(--c-ink); }
 
-/* ===== HERO — 종이 위 큰 명조 타이틀 + 검사실 사진 ===== */
-.hero { position: relative; background: var(--c-paper); }
-.hero-content { padding-top: calc(var(--header-h) + clamp(48px, 3rem + 5vw, 140px)); padding-bottom: clamp(40px, 2rem + 3vw, 88px); }
+/* ===== HERO — 검사실 사진을 종이빛으로 덮은 배경 + 큰 명조 타이틀 ===== */
+.hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: clamp(640px, 100svh, 980px);
+  display: flex; align-items: stretch;
+  background: var(--c-paper);
+}
+.hero-bg { position: absolute; inset: 0; z-index: -1; }
+.hero-bg img {
+  width: 100%; height: 100%; object-fit: cover; object-position: 62% 58%;
+  filter: saturate(.85);
+}
+/* 종이색 반투명 막: 글이 놓이는 왼쪽은 진하게, 사진이 보이는 오른쪽은 옅게, 아래는 다음 섹션 색으로 녹아듦 */
+.hero-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(248, 246, 241, .55) 0%, rgba(248, 246, 241, 0) 22%, rgba(240, 236, 228, 0) 72%, var(--c-paper-2) 100%),
+    linear-gradient(90deg, rgba(248, 246, 241, .94) 0%, rgba(248, 246, 241, .86) 34%, rgba(248, 246, 241, .5) 62%, rgba(248, 246, 241, .2) 100%);
+}
+.hero-content {
+  display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-8);
+  padding-top: calc(var(--header-h) + clamp(48px, 3rem + 5vw, 140px));
+  padding-bottom: clamp(32px, 1.5rem + 2vw, 56px);
+}
 .hero-badge {
   display: inline-flex; align-items: center; gap: 10px;
   margin-bottom: clamp(24px, 1rem + 1.5vw, 40px);
@@ -244,44 +265,26 @@ p, li, dd { text-wrap: pretty; }
 .hero-badge > span::after { content: ""; display: inline-block; width: 24px; height: 1px; margin: 0 2px 0 12px; vertical-align: middle; background: var(--c-line-strong); }
 .hero-title {
   font-size: var(--fs-display); font-weight: 300; line-height: 1.14; letter-spacing: -0.055em;
-  color: var(--c-ink); margin-bottom: clamp(32px, 1.5rem + 2vw, 56px);
+  color: var(--c-ink); margin-bottom: clamp(28px, 1.25rem + 1.5vw, 44px);
 }
-.hero-title em { font-style: normal; color: var(--c-faint); }
-.hero-lower {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-6) var(--s-8);
-  flex-wrap: wrap;
-  padding-top: var(--s-5); border-top: 1px solid var(--c-line);
-}
-.hero-subtitle { font-size: var(--fs-lead); line-height: 1.75; color: var(--c-text); max-width: 32em; }
+.hero-title em { font-style: normal; color: #8f8a81; }
+.hero-lower { max-width: 34em; }
+.hero-subtitle { font-size: var(--fs-lead); line-height: 1.75; color: var(--c-text); margin-bottom: var(--s-6); }
 .hero-subtitle .nb-d { display: block; }
 .hero-buttons { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.hero .btn-line { background: rgba(248, 246, 241, .5); }
+.hero .btn-line:hover { background: var(--c-ink); }
 
-.hero-visual {
-  position: relative; overflow: hidden; isolation: isolate;
-  width: min(100% - var(--gutter) * 2, 1440px); margin-inline: auto;
-  border-radius: var(--r-lg);
-  background: var(--c-night);
+.hero-stats {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: clamp(20px, 1rem + 3vw, 64px);
 }
-.hero-media img {
-  width: 100%; height: clamp(420px, 34vw + 120px, 720px);
-  object-fit: cover; object-position: 50% 62%;
-}
-.hero-visual::after {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgba(18, 21, 30, 0) 45%, rgba(18, 21, 30, .72) 100%);
-}
-.hero-visual-inner {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1;
-  padding: clamp(20px, 1rem + 2vw, 48px);
-}
-.hero-stats { display: flex; gap: clamp(28px, 1rem + 4vw, 96px); color: #fff; }
-.stat-item { display: flex; flex-direction: column-reverse; }
+.stat-item { display: flex; flex-direction: column-reverse; border-top: 1px solid var(--c-ink); padding-top: var(--s-3); }
 .stat-number {
-  font-family: var(--f-serif); font-weight: 300; letter-spacing: -0.04em;
-  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3.25rem); line-height: 1.1;
+  font-family: var(--f-serif); font-weight: 300; letter-spacing: -0.04em; color: var(--c-ink);
+  font-size: clamp(1.75rem, 1.2rem + 2vw, 3rem); line-height: 1.1;
   white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-.stat-label { font-size: clamp(0.75rem, 0.7rem + 0.2vw, 0.875rem); color: rgba(255, 255, 255, .72); margin-bottom: var(--s-2); white-space: nowrap; padding-top: var(--s-2); border-top: 1px solid rgba(255, 255, 255, .35); }
+.stat-label { font-size: clamp(0.75rem, 0.7rem + 0.2vw, 0.875rem); color: var(--c-muted); margin-top: var(--s-2); white-space: nowrap; }
 
 /* ===== SECTION COMMON — 에디토리얼 헤더 ===== */
 .section { padding-block: var(--section-y); }
@@ -659,16 +662,19 @@ p, li, dd { text-wrap: pretty; }
   .brand { font-size: 0.9688rem; }
   .brand img { height: 26px; }
 
-  .hero-content { padding-top: calc(var(--header-h) + 48px); padding-bottom: 32px; }
+  .hero { min-height: calc(100svh - var(--mobile-cta-h)); }
+  .hero-content { padding-top: calc(var(--header-h) + 40px); padding-bottom: 28px; gap: var(--s-7); }
+  .hero-bg img { object-position: 40% 70%; }
+  .hero-bg::after {
+    background: linear-gradient(180deg, rgba(248, 246, 241, .95) 0%, rgba(248, 246, 241, .86) 48%, rgba(248, 246, 241, .55) 72%, rgba(240, 236, 228, .92) 100%);
+  }
   .hero-badge { font-size: 0.8125rem; }
   .hero-badge > span::after { width: 14px; margin-left: 8px; }
   .hero-title { font-size: clamp(2.125rem, 1.2rem + 5.6vw, 2.75rem); line-height: 1.22; letter-spacing: -0.06em; }
   .hero-subtitle .nb-d { display: inline; }
   .hero-buttons { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: var(--s-2); }
   .hero-buttons .btn { padding: 0 var(--s-3); font-size: 0.9063rem; min-height: 52px; }
-  .hero-visual { border-radius: var(--r-md); }
-  .hero-media img { height: auto; aspect-ratio: 4 / 4.2; }
-  .hero-stats { justify-content: space-between; gap: var(--s-3); }
+  .hero-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
   .stat-number { font-size: 1.625rem; }
 
   .facility-thumb { flex-basis: 72vw; }
